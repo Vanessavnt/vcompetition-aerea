@@ -3,7 +3,7 @@ from email.message import EmailMessage
 from datetime import datetime, date
 from pathlib import Path
 from fastapi import FastAPI, Request, Form, UploadFile, File, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, FileResponse
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 from mutagen.mp3 import MP3
@@ -121,6 +121,24 @@ Note: {notes}'''
  sent=notify(f'Nuova iscrizione VCOMPETITION #{rid}',body)
  return templates.TemplateResponse('success.html',{'request':request,'rid':rid,'total':total,'sent':sent})
 
+@app.get('/ascolta-musica/{filename}')
+def listen_music(filename:str,password:str):
+ expected=os.getenv('ADMIN_PASSWORD')
+ if not expected or not secrets.compare_digest(password,expected):raise HTTPException(401,'Accesso non autorizzato')
+ safe_name=Path(filename).name
+ file_path=MUSIC_DIR/safe_name
+ if not file_path.is_file() or file_path.parent!=MUSIC_DIR:raise HTTPException(404,'File musicale non trovato')
+ return FileResponse(file_path,media_type='audio/mpeg')
+
+@app.post('/scarica-musica/{filename}')
+def download_music(filename:str,password:str=Form(...)):
+ expected=os.getenv('ADMIN_PASSWORD')
+ if not expected or not secrets.compare_digest(password,expected):raise HTTPException(401,'Accesso non autorizzato')
+ safe_name=Path(filename).name
+ file_path=MUSIC_DIR/safe_name
+ if not file_path.is_file() or file_path.parent!=MUSIC_DIR:raise HTTPException(404,'File musicale non trovato')
+ return FileResponse(file_path,media_type='audio/mpeg',filename=safe_name)
+
 @app.get('/gestione',response_class=HTMLResponse)
 def login_page(request:Request):
  return templates.TemplateResponse('login.html',{'request':request})
@@ -129,5 +147,11 @@ def login_page(request:Request):
 def admin(request:Request,password:str=Form(...)):
  expected=os.getenv('ADMIN_PASSWORD')
  if not expected or not secrets.compare_digest(password,expected):raise HTTPException(401,'Password non corretta o ADMIN_PASSWORD non configurata')
- c=db();rows=c.execute('SELECT * FROM registrations ORDER BY id DESC').fetchall();c.close()
- return templates.TemplateResponse('admin.html',{'request':request,'rows':rows})
+ c=db();raw_rows=c.execute('SELECT * FROM registrations ORDER BY id DESC').fetchall();c.close()
+ rows=[]
+ for row in raw_rows:
+  item=dict(row)
+  try:item['performances_obj']=json.loads(item.get('performances') or '[]')
+  except Exception:item['performances_obj']=[]
+  rows.append(item)
+ return templates.TemplateResponse('admin.html',{'request':request,'rows':rows,'password':password})
