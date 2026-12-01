@@ -63,9 +63,7 @@ def notify(subject, body, attachments=None):
             if filepath.is_file():
                 files.append({
                     "filename": filepath.name,
-                    "content": base64.b64encode(
-                        filepath.read_bytes()
-                    ).decode("utf-8")
+                    "content": base64.b64encode(filepath.read_bytes()).decode("utf-8")
                 })
         except Exception as e:
             logging.exception("Allegato non aggiunto: %s", filepath)
@@ -77,22 +75,17 @@ def notify(subject, body, attachments=None):
         req = urllib.request.Request(
             "https://api.resend.com/emails",
             data=json.dumps(payload).encode("utf-8"),
-            headers={
-                "Authorization": "Bearer " + api_key,
-                "Content-Type": "application/json"
-            },
+            headers={"Authorization": "Bearer " + api_key, "Content-Type": "application/json"},
             method="POST"
         )
-
         with urllib.request.urlopen(req, timeout=20) as response:
             logging.info("Email inviata tramite Resend: %s", subject)
             return True
 
-       except urllib.error.HTTPError as e:
+    except urllib.error.HTTPError as e:
         details = e.read().decode("utf-8", errors="replace")
         logging.error("Resend HTTP %s: %s", e.code, details)
         return False
-
     except Exception as e:
         logging.exception("Invio email Resend fallito: %s", e)
         return False
@@ -100,12 +93,7 @@ def notify(subject, body, attachments=None):
 
 @app.get('/',response_class=HTMLResponse)
 def home(request:Request):
-    return templates.TemplateResponse('index.html',{
-        'request':request,
-        'specialties':SPECIALTIES,
-        'ages':AGES,
-        'levels':LEVELS
-    })
+    return templates.TemplateResponse('index.html',{'request':request,'specialties':SPECIALTIES,'ages':AGES,'levels':LEVELS})
 
 @app.post('/iscrizione')
 async def register(
@@ -130,119 +118,79 @@ async def register(
         raise HTTPException(400,'Tipologia non valida')
     if payment_method not in ('successivo','bonifico'):
         raise HTTPException(400,'Metodo di pagamento non valido')
-
     try:
         performances=json.loads(performance_data)
     except Exception:
         raise HTTPException(400,'Dati esibizioni non validi')
-
     if not isinstance(performances,list) or not performances:
         raise HTTPException(400,'Inserisci almeno una esibizione')
     if len(music_files)!=len(performances):
         raise HTTPException(400,'Carica un file MP3 per ogni esibizione')
-
     total=0
-
     for p in performances:
         if not isinstance(p,dict):
             raise HTTPException(400,'Dati esibizione non validi')
-
         section=p.get('section')
         specialty=p.get('specialty')
-
         if section not in ('Assolo','Duo') or specialty not in SPECIALTIES:
             raise HTTPException(400,'Sezione o specialità non valida')
         if specialty=='Bungee Dance' and section!='Assolo':
             raise HTTPException(400,'Questa specialità è ammessa solo in Assolo')
         if p.get('category') not in AGES or p.get('level') not in LEVELS:
             raise HTTPException(400,'Categoria o livello non valido')
-
         athletes=p.get('athletes')
         expected=1 if section=='Assolo' else 2
-
         if not isinstance(athletes,list) or len(athletes)!=expected:
             raise HTTPException(400,'Inserisci i dati di ogni atleta')
-
         low,high=AGE_RANGES[p['category']]
-
         for athlete in athletes:
             if not isinstance(athlete,dict) or not str(athlete.get('name','')).strip() or not athlete.get('dob'):
                 raise HTTPException(400,'Nome e data di nascita sono obbligatori per ogni atleta')
-
             try:
                 born=date.fromisoformat(athlete['dob'])
             except (TypeError,ValueError):
                 raise HTTPException(400,'Data di nascita non valida')
-
             if born>EVENT_DATE:
                 raise HTTPException(400,'La data di nascita non può essere successiva alla gara')
-
             years=EVENT_DATE.year-born.year-((EVENT_DATE.month,EVENT_DATE.day)<(born.month,born.day))
-
             if not low<=years<=high:
                 raise HTTPException(400,'La data di nascita non corrisponde alla categoria selezionata')
-
         total+=60 if section=='Assolo' else 80
-
     music_names=[]
-
     for idx,music in enumerate(music_files):
         if not music.filename or Path(music.filename).suffix.lower()!='.mp3':
             raise HTTPException(400,'Sono ammessi esclusivamente file MP3')
-
         audio_data=await music.read()
-
         if not audio_data or len(audio_data)>MAX_MUSIC:
             raise HTTPException(400,'Il file MP3 è vuoto o supera 20 MB')
-
         temp_path=MUSIC_DIR/f'{secrets.token_hex(16)}.mp3'
         temp_path.write_bytes(audio_data)
-
         try:
             duration=MP3(temp_path).info.length
         except Exception:
             temp_path.unlink(missing_ok=True)
             raise HTTPException(400,'Uno dei file caricati non è un MP3 valido')
-
         if duration>MAX_MUSIC_SECONDS:
             temp_path.unlink(missing_ok=True)
             raise HTTPException(400,'La musica non può superare 2 minuti e 40 secondi')
-
         music_names.append(temp_path.name)
         performances[idx]['music_file']=temp_path.name
-
     receipt_name=''
-
     if receipt and receipt.filename:
         ext=Path(receipt.filename).suffix.lower()
-
         if ext not in ALLOWED:
             raise HTTPException(400,'Formato ricevuta non ammesso')
-
         data=await receipt.read()
-
         if len(data)>MAX_UPLOAD:
             raise HTTPException(400,'La ricevuta supera 8 MB')
-
         receipt_name=f'{secrets.token_hex(16)}{ext}'
         (UPLOADS/receipt_name).write_bytes(data)
-
     conn=db()
-
-    cur=conn.execute(
-        'INSERT INTO registrations(created,kind,school,contact,email,phone,athlete_names,performances,amount,payment_method,receipt,notes) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',
-        (
-            datetime.now().isoformat(timespec='minutes'),
-            kind,school,contact,email,phone,athlete_names,
-            json.dumps(performances,ensure_ascii=False),
-            total,payment_method,receipt_name,notes
-        )
-    )
-
+    cur=conn.execute('INSERT INTO registrations(created,kind,school,contact,email,phone,athlete_names,performances,amount,payment_method,receipt,notes) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',
+        (datetime.now().isoformat(timespec='minutes'),kind,school,contact,email,phone,athlete_names,json.dumps(performances,ensure_ascii=False),total,payment_method,receipt_name,notes))
     rid=cur.lastrowid
     conn.commit()
     conn.close()
-
     body=f'''Nuova iscrizione VCOMPETITION AEREA 2027
 Numero: {rid}
 Tipo: {kind}
@@ -257,44 +205,29 @@ Pagamento: {payment_method}
 Musiche MP3 salvate: {len(music_names)}
 Ricevuta caricata: {'Sì' if receipt_name else 'No'}
 Note: {notes}'''
-
     sent=notify(f'Nuova iscrizione VCOMPETITION #{rid}',body)
-
-    return templates.TemplateResponse('success.html',{
-        'request':request,
-        'rid':rid,
-        'total':total,
-        'sent':sent
-    })
+    return templates.TemplateResponse('success.html',{'request':request,'rid':rid,'total':total,'sent':sent})
 
 @app.get('/ascolta-musica/{filename}')
 def listen_music(filename:str,password:str):
     expected=os.getenv('ADMIN_PASSWORD')
-
     if not expected or not secrets.compare_digest(password,expected):
         raise HTTPException(401,'Accesso non autorizzato')
-
     safe_name=Path(filename).name
     file_path=MUSIC_DIR/safe_name
-
     if not file_path.is_file() or file_path.parent!=MUSIC_DIR:
         raise HTTPException(404,'File musicale non trovato')
-
     return FileResponse(file_path,media_type='audio/mpeg')
 
 @app.post('/scarica-musica/{filename}')
 def download_music(filename:str,password:str=Form(...)):
     expected=os.getenv('ADMIN_PASSWORD')
-
     if not expected or not secrets.compare_digest(password,expected):
         raise HTTPException(401,'Accesso non autorizzato')
-
     safe_name=Path(filename).name
     file_path=MUSIC_DIR/safe_name
-
     if not file_path.is_file() or file_path.parent!=MUSIC_DIR:
         raise HTTPException(404,'File musicale non trovato')
-
     return FileResponse(file_path,media_type='audio/mpeg',filename=safe_name)
 
 @app.get('/gestione',response_class=HTMLResponse)
@@ -304,28 +237,17 @@ def login_page(request:Request):
 @app.post('/gestione',response_class=HTMLResponse)
 def admin(request:Request,password:str=Form(...)):
     expected=os.getenv('ADMIN_PASSWORD')
-
     if not expected or not secrets.compare_digest(password,expected):
         raise HTTPException(401,'Password non corretta o ADMIN_PASSWORD non configurata')
-
     c=db()
     raw_rows=c.execute('SELECT * FROM registrations ORDER BY id DESC').fetchall()
     c.close()
-
     rows=[]
-
     for row in raw_rows:
         item=dict(row)
-
         try:
             item['performances_obj']=json.loads(item.get('performances') or '[]')
         except Exception:
             item['performances_obj']=[]
-
         rows.append(item)
-
-    return templates.TemplateResponse('admin.html',{
-        'request':request,
-        'rows':rows,
-        'password':password
-    })
+    return templates.TemplateResponse('admin.html',{'request':request,'rows':rows,'password':password})
