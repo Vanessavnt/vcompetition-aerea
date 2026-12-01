@@ -39,51 +39,59 @@ def db():
     c.commit()
     return c
 
-def notify(subject,body,attachments=None):
-    api_key=os.getenv('RESEND_API_KEY')
+
+def notify(subject, body, attachments=None):
+    api_key = os.getenv("RESEND_API_KEY")
+    sender = os.getenv("RESEND_FROM", "onboarding@resend.dev")
+    recipient = "vcompetitioneventi@gmail.com"
+
     if not api_key:
-        logging.error('Invio email fallito: RESEND_API_KEY mancante')
+        logging.error("Email non inviata: RESEND_API_KEY mancante")
         return False
 
-    payload={
-        'from':'VCompetition <onboarding@resend.dev>',
-        'to':['vcompetitioneventi@gmail.com'],
-        'subject':subject,
-        'text':str(body)
+    payload = {
+        "from": sender,
+        "to": [recipient],
+        "subject": subject,
+        "html": body
     }
 
-    files=[]
+    files = []
     for filepath in attachments or []:
         try:
-            filepath=Path(filepath)
+            filepath = Path(filepath)
             if filepath.is_file():
                 files.append({
-                    'filename':filepath.name,
-                    'content':base64.b64encode(filepath.read_bytes()).decode('ascii')
+                    "filename": filepath.name,
+                    "content": base64.b64encode(
+                        filepath.read_bytes()
+                    ).decode("utf-8")
                 })
-        except Exception:
-            logging.exception('Allegato non aggiunto')
+        except Exception as e:
+            logging.exception("Allegato non aggiunto: %s", filepath)
 
     if files:
-        payload['attachments']=files
+        payload["attachments"] = files
 
     try:
-        req=urllib.request.Request(
-            'https://api.resend.com/emails',
-            data=json.dumps(payload).encode('utf-8'),
+        req = urllib.request.Request(
+            "https://api.resend.com/emails",
+            data=json.dumps(payload).encode("utf-8"),
             headers={
-                'Authorization':'Bearer '+api_key,
-                'Content-Type':'application/json'
+                "Authorization": "Bearer " + api_key,
+                "Content-Type": "application/json"
             },
-            method='POST'
+            method="POST"
         )
-        with urllib.request.urlopen(req,timeout=20) as response:
-            logging.info('Email inviata tramite Resend')
-            return 200 <= response.status < 300
+
+        with urllib.request.urlopen(req, timeout=20) as response:
+            logging.info("Email inviata tramite Resend: %s", subject)
+            return True
 
     except Exception as e:
-        logging.exception('Invio email tramite Resend fallito: %s',e)
+        logging.exception("Invio email Resend fallito: %s", e)
         return False
+
 
 @app.get('/',response_class=HTMLResponse)
 def home(request:Request):
