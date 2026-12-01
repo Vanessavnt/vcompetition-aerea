@@ -1,5 +1,6 @@
-import os, sqlite3, secrets, smtplib, ssl, json
+import os, sqlite3, secrets, smtplib, ssl, json, logging
 from email.message import EmailMessage
+from email.utils import formatdate
 from datetime import datetime, date
 from pathlib import Path
 from fastapi import FastAPI, Request, Form, UploadFile, File, HTTPException
@@ -35,15 +36,29 @@ def db():
  payment_method TEXT,receipt TEXT,notes TEXT,status TEXT DEFAULT 'Da verificare')''')
  c.commit();return c
 
-def notify(subject,body):
+def notify(subject,body,attachments=None):
  host=os.getenv('SMTP_HOST');user=os.getenv('SMTP_USER');password=os.getenv('SMTP_PASSWORD');sender=os.getenv('SMTP_FROM') or user
- if not all([host,user,password,sender]):return False
- msg=EmailMessage();msg['Subject']=subject;msg['From']=sender;msg['To']='vcompetitioneventi@gmail.com';msg.set_content(body)
+ if not all([host,user,password,sender]):
+  logging.error('Email non inviata: configurazione SMTP incompleta (controllare SMTP_HOST, SMTP_USER, SMTP_PASSWORD, SMTP_FROM).')
+  return False
+ msg=EmailMessage();msg['Subject']=subject;msg['From']=sender;msg['To']='vcompetitioneventi@gmail.com';msg['Date']=formatdate(localtime=True);msg.set_content(body)
+ for filepath in attachments or []:
+  try:
+   filepath=Path(filepath)
+   if filepath.is_file():
+    data=filepath.read_bytes()
+    maintype,subtype=('audio','mpeg') if filepath.suffix.lower()=='.mp3' else ('application','octet-stream')
+    msg.add_attachment(data,maintype=maintype,subtype=subtype,filename=filepath.name)
+  except Exception as e:
+   logging.exception('Allegato non aggiunto alla email: %s', filepath)
  try:
-  with smtplib.SMTP(host,int(os.getenv('SMTP_PORT','587')),timeout=15) as s:
+  with smtplib.SMTP(host,int(os.getenv('SMTP_PORT','587')),timeout=20) as s:
    s.starttls(context=ssl.create_default_context());s.login(user,password);s.send_message(msg)
+  logging.info('Email iscrizione inviata correttamente: %s',subject)
   return True
- except Exception:return False
+ except Exception as e:
+  logging.exception('Invio email fallito: %s',e)
+  return False
 
 @app.get('/',response_class=HTMLResponse)
 def home(request:Request):
