@@ -1,4 +1,4 @@
-
+import urllib.error
 import os, sqlite3, secrets, json, logging, base64, urllib.request
 from datetime import datetime, date
 from pathlib import Path
@@ -87,6 +87,11 @@ def notify(subject, body, attachments=None):
         with urllib.request.urlopen(req, timeout=20) as response:
             logging.info("Email inviata tramite Resend: %s", subject)
             return True
+
+       except urllib.error.HTTPError as e:
+        details = e.read().decode("utf-8", errors="replace")
+        logging.error("Resend HTTP %s: %s", e.code, details)
+        return False
 
     except Exception as e:
         logging.exception("Invio email Resend fallito: %s", e)
