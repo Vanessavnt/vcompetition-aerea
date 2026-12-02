@@ -1,0 +1,15 @@
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gestionale VCOMPETITION</title><link rel="stylesheet" href="/static/style.css">
+<style>.record{margin:1rem 0;padding:1rem;border:1px solid #777;border-radius:12px;overflow-wrap:anywhere}.performance{padding:.8rem;margin:.8rem 0;background:#161616;border:1px solid #555;border-radius:8px}.listen{display:block;width:100%;margin:.5rem 0}.download{display:inline-block;padding:.7rem 1rem;background:#e5007d;color:white;border-radius:8px;text-decoration:none;font-weight:bold;border:0;cursor:pointer}.section-title{margin-top:36px;padding-bottom:8px;border-bottom:2px solid #e5007d}</style></head>
+<body><main><h1>Gestionale VCOMPETITION</h1>
+<p>Totale iscrizioni: {{ rows|length }}</p>
+<h2 class="section-title">Acrobatica Aerea · {{ aerial_rows|length }}</h2>
+{% for r in aerial_rows %}<article class="record"><b>#{{r.id}} · {{r.created}}</b><p>{{r.kind}} · {{r.school}} · {{r.contact}}</p><p>{{r.email}} · {{r.phone}}</p><p>Atleti: {{r.athlete_names}}</p><p>Quote: <b>{{r.amount}} €</b> · Pagamento: {{r.payment_method}} · Stato: {{r.status}}</p>
+{% if r.receipt %}<p>Ricevuta: <a href="/scarica-ricevuta/{{r.receipt.split('/')[-1]}}?password={{password}}">Scarica ricevuta</a></p>{% endif %}
+<h3>Esibizioni e musiche</h3>{% for p in r.performances_obj %}<div class="performance"><p><b>{{p.section}} · {{p.specialty}}</b> — {{p.category}} · {{p.level}}</p><p>Atleti: {% for a in p.athletes %}{{a.name}}{% if not loop.last %}, {% endif %}{% endfor %}</p>
+{% if p.music_file %}<audio class="listen" controls preload="none" src="/ascolta-musica/{{p.music_file}}?password={{password}}"></audio><form method="post" action="/scarica-musica/{{p.music_file}}"><input type="hidden" name="password" value="{{password}}"><button class="download" type="submit">⬇ Scarica musica MP3</button></form>{% endif %}</div>{% endfor %}</article>{% else %}<p>Nessuna iscrizione Aerea.</p>{% endfor %}
+<h2 class="section-title">Danze Accademiche, Coreografiche e Urban · {{ academic_rows|length }}</h2>
+{% for r in academic_rows %}<article class="record"><b>#{{r.id}} · {{r.created}}</b><p>{{r.kind}} · {{r.school}} · {{r.contact}}</p><p>{{r.email}} · {{r.phone}}</p><p>Danzatori: {{r.athlete_names}}</p><p>Quota: <b>{{r.amount}}</b> · Pagamento: {{r.payment_method}} · Stato: {{r.status}}</p>
+{% if r.receipt %}<p>Ricevuta: <a href="/scarica-ricevuta/{{r.receipt.split('/')[-1]}}?password={{password}}">Scarica ricevuta</a></p>{% endif %}
+{% for p in r.performances_obj %}<div class="performance"><p><b>{{p.discipline if p.discipline else p.specialty}}</b> · {{p.section}} · {{p.category}}</p><p>Coreografia: {{p.choreography or '—'}}</p><p>Danzatori: {% for a in p.athletes %}{{a.name}}{% if not loop.last %}, {% endif %}{% endfor %}</p></div>{% endfor %}<p>Note: {{r.notes}}</p></article>{% else %}<p>Nessuna iscrizione Danze Accademiche.</p>{% endfor %}
+</main></body></html>

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Iscrizione Danze Accademiche - VCOMPETITION 2027</title><link rel="stylesheet" href="/static/style.css">
+<style>.note{padding:14px;border-left:4px solid #39bde0;background:#122027;border-radius:8px;margin:16px 0}</style></head>
+<body><header><div class="eyebrow">V EDIZIONE · 2027</div><h1>VCOMPETITION</h1><p class="sub">DANZE ACCADEMICHE, COREOGRAFICHE E URBAN</p><p>30 gennaio 2027 · PalaMilone · Milazzo (ME)</p></header>
+<main><section class="intro"><h2>Modulo di pre-iscrizione</h2>
+<p>Compila una scheda per ciascuna coreografia. Per più coreografie, invia un nuovo modulo.</p>
+<div class="note"><b>Attenzione:</b> secondo il regolamento, la piattaforma non consente il caricamento dell'audio. Le basi musicali, l'elenco completo dei partecipanti e la documentazione richiesta dovranno essere trasmessi alla segreteria secondo le istruzioni ufficiali. L'orario indicativo della sezione è intorno alle 15:00.</div>
+</section>
+<form action="/iscrizione-accademiche" method="post" enctype="multipart/form-data">
+<h2>1. Dati della scuola / referente</h2>
+<label>Iscrizione come<select name="kind" required><option value="Scuola">Associazione / Scuola</option><option value="Ballerino singolo">Ballerino singolo</option></select></label>
+<label>Nome associazione / scuola<input name="school"></label>
+<div class="two"><label>Legale rappresentante / referente<input name="contact" required></label><label>Telefono<input name="phone" required></label></div>
+<label>Email<input type="email" name="email" required></label>
+<h2>2. Dati della coreografia</h2>
+<label>Disciplina<select name="discipline" required>
+<option value="">Seleziona disciplina</option>
+{% for d in disciplines %}<option>{{d}}</option>{% endfor %}
+</select></label>
+<label>Sezione<select name="section" required><option value="">Seleziona sezione</option>
+{% for s in sections %}<option>{{s}}</option>{% endfor %}</select></label>
+<label>Categoria d'età<select name="category" required><option value="">Seleziona categoria</option>
+{% for a in ages %}<option>{{a}}</option>{% endfor %}</select></label>
+<label>Titolo coreografia (facoltativo)<input name="choreography"></label>
+<label>Elenco danzatori (un nome per riga)<textarea name="dancers" rows="5" required placeholder="Nome e cognome di ogni danzatore"></textarea></label>
+<div class="note">L'età dei danzatori viene calcolata in base alla media degli anni di nascita dei partecipanti alla coreografia, secondo il criterio indicato nel regolamento. La segreteria verificherà eventuali casi particolari.</div>
+<h2>3. Documentazione e pagamento</h2>
+<p class="hint">Le quote e le modalità operative per la sezione saranno gestite secondo il regolamento e le istruzioni comunicate dalla segreteria. Non viene calcolato un importo automatico in questo modulo.</p>
+<label>Ricevuta pagamento (facoltativa, PDF/JPG/PNG)<input type="file" name="receipt" accept=".pdf,.jpg,.jpeg,.png"></label>
+<label>Note<textarea name="notes" rows="3"></textarea></label>
+<h2>4. Conferme</h2>
+<label class="check"><input type="checkbox" name="rules" value="yes" required> Dichiaro di aver letto e accettato il regolamento VCOMPETITION.</label>
+<label class="check"><input type="checkbox" name="privacy" value="yes" required> Confermo di aver letto l'informativa privacy dell'organizzazione.</label>
+<p class="hint">Per i minorenni, autorizzazioni e adempimenti spettano ai genitori o a chi esercita la responsabilità genitoriale.</p>
+<button class="primary" type="submit">Invia pre-iscrizione Danze</button>
+</form></main><footer><a href="/">Torna alla scelta disciplina</a> · VCOMPETITION · vcompetitioneventi@gmail.com</footer></body></html>
