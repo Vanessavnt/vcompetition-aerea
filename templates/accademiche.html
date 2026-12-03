@@ -5,7 +5,7 @@
 <body><header><div class="eyebrow">V EDIZIONE · 2027</div><h1>VCOMPETITION</h1><p class="sub">DANZE ACCADEMICHE, COREOGRAFICHE E URBAN</p><p>30 gennaio 2027 · PalaMilone · Milazzo (ME)</p></header>
 <main><section class="intro"><h2>Modulo di pre-iscrizione</h2>
 <p>Compila una scheda per ciascuna coreografia. Per più coreografie, invia un nuovo modulo.</p>
-<div class="note"><b>Attenzione:</b> secondo il regolamento, la piattaforma non consente il caricamento dell'audio. Le basi musicali, l'elenco completo dei partecipanti e la documentazione richiesta dovranno essere trasmessi alla segreteria secondo le istruzioni ufficiali. L'orario indicativo della sezione è intorno alle 15:00.</div>
+<div class="note"><b>Musica:</b> carica qui la base musicale della coreografia in formato MP3. Il file può avere una dimensione massima di 20 MB e una durata massima di 2 minuti e 40 secondi. L’orario indicativo della sezione è intorno alle 15:00.</div>
 </section>
 <form action="/iscrizione-accademiche" method="post" enctype="multipart/form-data">
 <h2>1. Dati della scuola / referente</h2>
@@ -25,7 +25,7 @@
 <label>Titolo coreografia (facoltativo)<input name="choreography"></label>
 <label>Elenco danzatori (un nome per riga)<textarea name="dancers" rows="5" required placeholder="Nome e cognome di ogni danzatore"></textarea></label>
 <div class="note">L'età dei danzatori viene calcolata in base alla media degli anni di nascita dei partecipanti alla coreografia, secondo il criterio indicato nel regolamento. La segreteria verificherà eventuali casi particolari.</div>
-<h2>3. Documentazione e pagamento</h2>
+<h2>3. Base musicale, documentazione e pagamento</h2>\n<label>Base musicale MP3 (obbligatoria, max 20 MB e 2:40)<input type="file" name="music" accept=".mp3,audio/mpeg" required></label>
 <p class="hint">Le quote e le modalità operative per la sezione saranno gestite secondo il regolamento e le istruzioni comunicate dalla segreteria. Non viene calcolato un importo automatico in questo modulo.</p>
 <label>Ricevuta pagamento (facoltativa, PDF/JPG/PNG)<input type="file" name="receipt" accept=".pdf,.jpg,.jpeg,.png"></label>
 <label>Note<textarea name="notes" rows="3"></textarea></label>

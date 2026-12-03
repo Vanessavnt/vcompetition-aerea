@@ -137,7 +137,8 @@ async def academic_register(
     notes:str=Form(''),
     privacy:str=Form(...),
     rules:str=Form(...),
-    receipt:UploadFile|None=File(None)
+    receipt:UploadFile|None=File(None),
+    music:UploadFile|None=File(...)
 ):
     if privacy!='yes' or rules!='yes':
         raise HTTPException(400,'Consensi obbligatori mancanti')
@@ -153,6 +154,24 @@ async def academic_register(
     if len(dancer_names)<minimum or (maximum is not None and len(dancer_names)>maximum):
         limit=f'{minimum}' if maximum==minimum else (f'{minimum}-{maximum}' if maximum is not None else f'almeno {minimum}')
         raise HTTPException(400,f'La sezione {section} richiede {limit} danzatori; ne hai indicati {len(dancer_names)}')
+    if not music or not music.filename or Path(music.filename).suffix.lower()!='.mp3':
+        raise HTTPException(400,'Carica la base musicale in formato MP3')
+    music_data=await music.read()
+    if not music_data or len(music_data)>MAX_MUSIC:
+        raise HTTPException(400,'Il file MP3 è vuoto o supera 20 MB')
+    temp=BASE/('_check_'+secrets.token_hex(8)+'.mp3')
+    try:
+        temp.write_bytes(music_data)
+        duration=MP3(temp).info.length
+    except:
+        raise HTTPException(400,'Il file caricato non è un MP3 valido')
+    finally:
+        temp.unlink(missing_ok=True)
+    if duration>MAX_MUSIC_SECONDS:
+        raise HTTPException(400,'La musica non può superare 2 minuti e 40 secondi')
+    music_name=secrets.token_hex(16)+'.mp3'
+    music_path='music/'+music_name
+    upload(music_path,music_data,'audio/mpeg')
     receipt_path=''
     if receipt and receipt.filename:
         ext=Path(receipt.filename).suffix.lower()
@@ -178,7 +197,7 @@ async def academic_register(
             'level':'',
             'choreography':choreography,
             'athletes':[{'name':name} for name in dancer_names],
-            'music_file':''
+            'music_file':music_name
         }],
         'amount':(60 if section=='Assolo' else 80 if section=='Duo' else 'Da definire secondo le istruzioni della segreteria'),
         'payment_method':'Secondo istruzioni della segreteria',
@@ -190,6 +209,7 @@ async def academic_register(
     try:
         rid=insert(item)
     except:
+        delete_storage(music_path)
         if receipt_path: delete_storage(receipt_path)
         raise
     return templates.TemplateResponse('success.html', {
