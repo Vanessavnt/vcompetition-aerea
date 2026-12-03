@@ -11,7 +11,7 @@ BASE=Path(__file__).parent
 MAX_UPLOAD=8*1024*1024; MAX_MUSIC=20*1024*1024; MAX_MUSIC_SECONDS=160
 ALLOWED={'.pdf','.jpg','.jpeg','.png'}; BUCKET='registration-files'
 SUPABASE_URL=os.getenv('SUPABASE_URL','').rstrip('/'); SUPABASE_KEY=os.getenv('SUPABASE_KEY','')
-app=FastAPI(title='VCOMPETITION AEREA 2027')
+app=FastAPI(title='VCOMPETITION 2027 - Aerea e Danze Accademiche')
 templates=Jinja2Templates(directory=str(BASE/'templates'))
 app.mount('/static',StaticFiles(directory=str(BASE/'static')),name='static')
 SPECIALTIES=['Tessuto Aereo','Cerchio Aereo','Amaca','Palo Aereo','Bungee Dance','Pole Dance','Arti Varie']
@@ -19,6 +19,12 @@ AGES=['Baby (4–7)','Kids (8–10)','Teen (11–13)','Juniores (14–16)','Seni
 LEVELS=['Principiante','Intermedio','Avanzato','Istruttore']
 AGE_RANGES={'Baby (4–7)':(4,7),'Kids (8–10)':(8,10),'Teen (11–13)':(11,13),'Juniores (14–16)':(14,16),'Seniores (17–25)':(17,25),'Over 26':(27,150)}
 EVENT_DATE=date(2027,1,30)
+ACADEMIC_DISCIPLINES=[
+    'Classico','Contemporaneo','Moderno','Heels','Danze tradizionali',
+    'Hip Hop','Reggaeton','Danze caraibiche e SHINE','Latino americano',
+    'Danze coreografiche','Fitness Dance','Arti varie'
+]
+ACADEMIC_SECTIONS=['Assolo','Duo','Piccolo gruppo','Medio gruppo','Grande gruppo']
 
 def sb(path,method='GET',payload=None,raw=None,ctype='application/json',headers_extra=None):
     if not SUPABASE_URL or not SUPABASE_KEY: raise HTTPException(500,'Configurazione Supabase mancante')
@@ -48,6 +54,10 @@ def rows_from_db():
 
 @app.get('/',response_class=HTMLResponse)
 def home(request:Request):return templates.TemplateResponse('index.html',{'request':request,'specialties':SPECIALTIES,'ages':AGES,'levels':LEVELS})
+
+@app.get('/iscrizione-aerea',response_class=HTMLResponse)
+def aerial_page(request:Request):
+    return templates.TemplateResponse('aerea.html',{'request':request,'specialties':SPECIALTIES,'ages':AGES,'levels':LEVELS})
 
 @app.post('/iscrizione')
 async def register(request:Request,kind:str=Form(...),school:str=Form(''),contact:str=Form(...),email:str=Form(...),phone:str=Form(...),athlete_names:str=Form(''),performance_data:str=Form(...),payment_method:str=Form(...),notes:str=Form(''),receipt:UploadFile|None=File(None),music_files:list[UploadFile]=File(...),privacy:str=Form(...),rules:str=Form(...)):
@@ -101,6 +111,106 @@ async def register(request:Request,kind:str=Form(...),school:str=Form(''),contac
         raise
     return templates.TemplateResponse('success.html',{'request':request,'rid':rid,'total':total,'sent':False})
 
+
+@app.get('/iscrizione-accademiche',response_class=HTMLResponse)
+def academic_page(request:Request):
+    return templates.TemplateResponse('accademiche.html', {
+        'request':request,
+        'disciplines':ACADEMIC_DISCIPLINES,
+        'sections':ACADEMIC_SECTIONS,
+        'ages':AGES
+    })
+
+@app.post('/iscrizione-accademiche')
+async def academic_register(
+    request:Request,
+    kind:str=Form(...),
+    school:str=Form(''),
+    contact:str=Form(...),
+    email:str=Form(...),
+    phone:str=Form(...),
+    discipline:str=Form(...),
+    section:str=Form(...),
+    category:str=Form(...),
+    choreography:str=Form(''),
+    dancers:str=Form(...),
+    notes:str=Form(''),
+    privacy:str=Form(...),
+    rules:str=Form(...),
+    receipt:UploadFile|None=File(None)
+):
+    if privacy!='yes' or rules!='yes':
+        raise HTTPException(400,'Consensi obbligatori mancanti')
+    if kind not in ('Scuola','Ballerino singolo'):
+        raise HTTPException(400,'Tipologia non valida')
+    if discipline not in ACADEMIC_DISCIPLINES or section not in ACADEMIC_SECTIONS or category not in AGES:
+        raise HTTPException(400,'Disciplina, sezione o categoria non valida')
+    dancer_names=[name.strip() for name in dancers.splitlines() if name.strip()]
+    if not dancer_names:
+        raise HTTPException(400,'Inserisci i nomi dei danzatori')
+    required_counts={'Assolo':(1,1),'Duo':(2,2),'Piccolo gruppo':(3,6),'Medio gruppo':(7,10),'Grande gruppo':(11,None)}
+    minimum,maximum=required_counts[section]
+    if len(dancer_names)<minimum or (maximum is not None and len(dancer_names)>maximum):
+        limit=f'{minimum}' if maximum==minimum else (f'{minimum}-{maximum}' if maximum is not None else f'almeno {minimum}')
+        raise HTTPException(400,f'La sezione {section} richiede {limit} danzatori; ne hai indicati {len(dancer_names)}')
+    receipt_path=''
+    if receipt and receipt.filename:
+        ext=Path(receipt.filename).suffix.lower()
+        if ext not in ALLOWED:
+            raise HTTPException(400,'Formato ricevuta non ammesso')
+        data=await receipt.read()
+        if not data or len(data)>MAX_UPLOAD:
+            raise HTTPException(400,'La ricevuta è vuota o supera 8 MB')
+        receipt_path='receipts/'+secrets.token_hex(16)+ext
+        upload(receipt_path,data,'application/octet-stream')
+    item={
+        'created':datetime.now().isoformat(timespec='minutes'),
+        'kind':kind,
+        'school':school,
+        'contact':contact,
+        'email':email,
+        'phone':phone,
+        'athlete_names':dancers,
+        'performances':[{
+            'section':section,
+            'specialty':discipline,
+            'category':category,
+            'level':'',
+            'choreography':choreography,
+            'athletes':[{'name':name} for name in dancer_names],
+            'music_file':''
+        }],
+        'amount':(60 if section=='Assolo' else 80 if section=='Duo' else 'Da definire secondo le istruzioni della segreteria'),
+        'payment_method':'Secondo istruzioni della segreteria',
+        'receipt':receipt_path,
+        'notes':notes,
+        'status':'Da verificare',
+        'discipline_group':'Danze Accademiche'
+    }
+    try:
+        rid=insert(item)
+    except:
+        if receipt_path: delete_storage(receipt_path)
+        raise
+    return templates.TemplateResponse('success.html', {
+        'request':request,'rid':rid,'total':(60 if section=='Assolo' else 80 if section=='Duo' else 'Da definire'),'sent':False
+    })
+
+@app.get('/scarica-ricevuta/{filename}')
+def download_receipt(filename:str,password:str):
+    expected=os.getenv('ADMIN_PASSWORD')
+    if not expected or not secrets.compare_digest(password,expected):
+        raise HTTPException(401,'Accesso non autorizzato')
+    safe=Path(filename).name
+    rows=rows_from_db()
+    allowed={Path(str(r.get('receipt',''))).name for r in rows if r.get('receipt')}
+    if safe not in allowed:
+        raise HTTPException(404,'Ricevuta non trovata')
+    row_path=next(r.get('receipt') for r in rows if Path(str(r.get('receipt',''))).name==safe)
+    data=download(row_path)
+    return Response(data,media_type='application/octet-stream',
+        headers={'Content-Disposition':f'attachment; filename="{safe}"'})
+
 @app.get('/ascolta-musica/{filename}')
 def listen(filename:str,password:str):
     expected=os.getenv('ADMIN_PASSWORD')
@@ -118,4 +228,9 @@ def login_page(request:Request):return templates.TemplateResponse('login.html',{
 def admin(request:Request,password:str=Form(...)):
     expected=os.getenv('ADMIN_PASSWORD')
     if not expected or not secrets.compare_digest(password,expected):raise HTTPException(401,'Password non corretta o ADMIN_PASSWORD non configurata')
-    return templates.TemplateResponse('admin.html',{'request':request,'rows':rows_from_db(),'password':password})
+    rows=rows_from_db()
+    for r in rows:
+        r['discipline_group'] = r.get('discipline_group') or 'Acrobatica Aerea'
+    aerial=[r for r in rows if r['discipline_group']=='Acrobatica Aerea']
+    academic=[r for r in rows if r['discipline_group']=='Danze Accademiche']
+    return templates.TemplateResponse('admin.html',{'request':request,'rows':rows,'aerial_rows':aerial,'academic_rows':academic,'password':password})
