@@ -5,7 +5,7 @@
 <body><header><div class="eyebrow">V EDIZIONE · 2027</div><h1>VCOMPETITION</h1><p class="sub">DANZE ACCADEMICHE, COREOGRAFICHE E URBAN</p><p>30 gennaio 2027 · PalaMilone · Milazzo (ME)</p></header>
 <main><section class="intro"><h2>Modulo di pre-iscrizione</h2>
 <p>Compila una scheda per ciascuna coreografia. Per più coreografie, invia un nuovo modulo.</p>
-<div class="note"><b>Musica:</b> carica qui la base musicale della coreografia in formato MP3. Il file può avere una dimensione massima di 20 MB e una durata massima di 2 minuti e 40 secondi. L’orario indicativo della sezione è intorno alle 15:00.</div>
+<div class="note"><b>Musica:</b> carica la base musicale in formato MP3. La durata massima dipende dalla sezione scelta: Assolo 2 minuti; Duo 2 minuti e 30 secondi; Piccolo, Medio e Grande gruppo 3 minuti. Il sistema verifica automaticamente la durata del file. Dimensione massima: 20 MB. L’orario indicativo della sezione è intorno alle 15:00.</div>
 </section>
 <form action="/iscrizione-accademiche" method="post" enctype="multipart/form-data">
 <h2>1. Dati della scuola / referente</h2>
@@ -18,14 +18,14 @@
 <option value="">Seleziona disciplina</option>
 {% for d in disciplines %}<option>{{d}}</option>{% endfor %}
 </select></label>
-<label>Sezione<select name="section" required><option value="">Seleziona sezione</option>
+<label>Sezione<select id="academic-section" name="section" required><option value="">Seleziona sezione</option>
 {% for s in sections %}<option>{{s}}</option>{% endfor %}</select></label>
 <label>Categoria d'età<select name="category" required><option value="">Seleziona categoria</option>
 {% for a in ages %}<option>{{a}}</option>{% endfor %}</select></label>
 <label>Titolo coreografia (facoltativo)<input name="choreography"></label>
 <label>Elenco danzatori (un nome per riga)<textarea name="dancers" rows="5" required placeholder="Nome e cognome di ogni danzatore"></textarea></label>
 <div class="note">L'età dei danzatori viene calcolata in base alla media degli anni di nascita dei partecipanti alla coreografia, secondo il criterio indicato nel regolamento. La segreteria verificherà eventuali casi particolari.</div>
-<h2>3. Base musicale, documentazione e pagamento</h2>\n<label>Base musicale MP3 (obbligatoria, max 20 MB e 2:40)<input type="file" name="music" accept=".mp3,audio/mpeg" required></label>
+<h2>3. Base musicale, documentazione e pagamento</h2>\n<label>Base musicale MP3 (obbligatoria, max 20 MB)<input type="file" name="music" accept=".mp3,audio/mpeg" required></label><p class="hint" id="music-duration-hint">Seleziona prima la sezione per visualizzare la durata massima consentita.</p>
 <p class="hint">Le quote e le modalità operative per la sezione saranno gestite secondo il regolamento e le istruzioni comunicate dalla segreteria. Non viene calcolato un importo automatico in questo modulo.</p>
 <label>Ricevuta pagamento (facoltativa, PDF/JPG/PNG)<input type="file" name="receipt" accept=".pdf,.jpg,.jpeg,.png"></label>
 <label>Note<textarea name="notes" rows="3"></textarea></label>
@@ -34,4 +34,20 @@
 <label class="check"><input type="checkbox" name="privacy" value="yes" required> Confermo di aver letto l'informativa privacy dell'organizzazione.</label>
 <p class="hint">Per i minorenni, autorizzazioni e adempimenti spettano ai genitori o a chi esercita la responsabilità genitoriale.</p>
 <button class="primary" type="submit">Invia pre-iscrizione Danze</button>
-</form></main><footer><a href="/">Torna alla scelta disciplina</a> · VCOMPETITION · vcompetitioneventi@gmail.com</footer></body></html>
+</form></main><footer><a href="/">Torna alla scelta disciplina</a> · VCOMPETITION · vcompetitioneventi@gmail.com</footer><script>
+const sectionSelect = document.getElementById('academic-section');
+const durationHint = document.getElementById('music-duration-hint');
+const durationLimits = {
+  'Assolo': '2 minuti',
+  'Duo': '2 minuti e 30 secondi',
+  'Piccolo gruppo': '3 minuti',
+  'Medio gruppo': '3 minuti',
+  'Grande gruppo': '3 minuti'
+};
+sectionSelect.addEventListener('change', () => {
+  const section = sectionSelect.value;
+  durationHint.textContent = section
+    ? `Durata massima della musica per ${section}: ${durationLimits[section]}. I file più lunghi non saranno accettati.`
+    : 'Seleziona prima la sezione per visualizzare la durata massima consentita.';
+});
+</script></body></html>

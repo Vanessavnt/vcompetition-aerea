@@ -25,6 +25,7 @@ ACADEMIC_DISCIPLINES=[
     'Danze coreografiche','Fitness Dance','Arti varie'
 ]
 ACADEMIC_SECTIONS=['Assolo','Duo','Piccolo gruppo','Medio gruppo','Grande gruppo']
+ACADEMIC_MAX_SECONDS={'Assolo':120,'Duo':150,'Piccolo gruppo':180,'Medio gruppo':180,'Grande gruppo':180}
 
 def sb(path,method='GET',payload=None,raw=None,ctype='application/json',headers_extra=None):
     if not SUPABASE_URL or not SUPABASE_KEY: raise HTTPException(500,'Configurazione Supabase mancante')
@@ -167,8 +168,11 @@ async def academic_register(
         raise HTTPException(400,'Il file caricato non è un MP3 valido')
     finally:
         temp.unlink(missing_ok=True)
-    if duration>MAX_MUSIC_SECONDS:
-        raise HTTPException(400,'La musica non può superare 2 minuti e 40 secondi')
+    max_duration=ACADEMIC_MAX_SECONDS[section]
+    if duration>max_duration:
+        minutes,seconds=divmod(max_duration,60)
+        limit=f'{minutes} minuti' if seconds==0 else f'{minutes} minuti e {seconds} secondi'
+        raise HTTPException(400,f'La musica per la sezione {section} non può superare {limit}')
     music_name=secrets.token_hex(16)+'.mp3'
     music_path='music/'+music_name
     upload(music_path,music_data,'audio/mpeg')
