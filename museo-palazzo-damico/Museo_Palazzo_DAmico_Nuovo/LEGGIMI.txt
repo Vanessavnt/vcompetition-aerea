@@ -1,0 +1,10 @@
+ISTRUZIONI
+1) Copia nella nuova cartella le cartelle 'immagini' e 'qr' della tua vecchia cartella.
+2) Apri index.html con Safari.
+3) La nuova pagina archivio QR è sale/rappresentazioni.html.
+
+IMPORTANTE: non avendo ricevuto i file originali, non posso trasferire automaticamente tutti i testi estesi.
+Le sei pagine sala qui incluse sono una base grafica con testi introduttivi: copia i contenuti delle vecchie pagine
+nelle nuove sezioni per conservarli integralmente. Mantieni i nomi originali delle immagini.
+
+QR attesi: qr-chereau-1972.png, qr-delaveau-2007.png, qr-vaurs-2016.png.

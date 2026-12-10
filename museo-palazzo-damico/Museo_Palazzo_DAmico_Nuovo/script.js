@@ -1,0 +1,1 @@
+let currentLanguage="it";function changeLanguage(){currentLanguage=currentLanguage==="it"?"en":"it";document.documentElement.lang=currentLanguage;document.querySelectorAll("[data-it][data-en]").forEach(e=>e.textContent=e.dataset[currentLanguage]);let b=document.getElementById("languageButton");if(b)b.textContent=currentLanguage==="it"?"ENGLISH":"ITALIANO";}
